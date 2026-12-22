@@ -99,3 +99,16 @@ scan. That's your closed loop — watch the PMF number against the 40% line.
 Alpha was "does it work for me?" Beta is "does it work for strangers?"
 Production is "does it keep working for strangers while I sleep?" — that's the
 checklist above.
+
+
+## Claude model configuration
+
+The shared worker defaults to `claude-sonnet-4-6`, a supported Sonnet model with the existing request and output budgets. Sonnet 4.5 (including `claude-sonnet-4-5`) retired on 30 November 2026. The `anthropic-version: 2023-06-01` header is an API contract, not a model release date; it does not need to match the model name.
+
+If `INTEL_MODEL` is already set in Supabase, it overrides the default. Set it to `claude-sonnet-4-6` or another model available to your Anthropic account. Keep `ANTHROPIC_API_KEY` in server secrets only. Sampling parameters are intentionally omitted for compatibility with newer Claude models. The existing basic web-search tool remains supported.
+
+After changing shared worker code, deploy **all four** functions: `triangulate`, `boardroom`, `coach`, and `prospect`. A Vercel frontend deployment alone does not update the Supabase workers. Retry a previously failed signal after deployment; historical failed scans are not rerun automatically or billed again by this change.
+
+Run `npm test` (Node 24 or later) for mocked Claude and scan-dispatch regression checks, followed by `npm run build`. These checks do not consume API credits. An authenticated live scan is still needed to verify account billing, model access and the complete pipeline.
+
+References: [model lifecycle](https://platform.claude.com/docs/en/about-claude/model-deprecations), [web search](https://platform.claude.com/docs/en/agents-and-tools/tool-use/web-search-tool).

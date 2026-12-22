@@ -3,6 +3,7 @@
 // Live mode: Supabase (RLS does row scoping). Demo mode: in-memory store
 // seeded with realistic fixtures, so every page works with no backend.
 
+import { requestScan } from "./scanRequest";
 import { supabase, FUNCTIONS_BASE } from "@/lib/supabase";
 import { DEMO_SIGNAL } from "@/hooks/useBuildSignal";
 import type {
@@ -172,11 +173,12 @@ export const entities = {
         return;
       }
       const { data: { session } } = await supabase.auth.getSession();
-      await fetch(`${FUNCTIONS_BASE}/triangulate`, {
-        method: "POST",
-        headers: { "content-type": "application/json", authorization: `Bearer ${session?.access_token ?? ""}` },
-        body: JSON.stringify({ build_signal_id: id }),
-      });
+      try {
+        await requestScan(FUNCTIONS_BASE, session?.access_token, id);
+      } catch (error) {
+        await supabase.from("build_signals").update({ status: "failed", status_detail: error instanceof Error ? error.message : "Scan dispatch failed.", scan_finished_at: now() }).eq("id", id);
+        throw error;
+      }
     },
 
     async get(id: string): Promise<BuildSignal | null> {
@@ -241,11 +243,12 @@ export const entities = {
       if (sErr) throw sErr;
 
       const { data: { session } } = await supabase.auth.getSession();
-      await fetch(`${FUNCTIONS_BASE}/triangulate`, {
-        method: "POST",
-        headers: { "content-type": "application/json", authorization: `Bearer ${session?.access_token ?? ""}` },
-        body: JSON.stringify({ build_signal_id: sig.id }),
-      });
+      try {
+        await requestScan(FUNCTIONS_BASE, session?.access_token, sig.id);
+      } catch (error) {
+        await supabase.from("build_signals").update({ status: "failed", status_detail: error instanceof Error ? error.message : "Scan dispatch failed.", scan_finished_at: now() }).eq("id", sig.id);
+        throw error;
+      }
       return sig.id as string;
     },
   },
@@ -355,3 +358,4 @@ export const entities = {
     },
   },
 };
+

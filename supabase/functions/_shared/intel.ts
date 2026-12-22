@@ -1,6 +1,7 @@
 // supabase/functions/_shared/intel.ts
 // Shared intelligence-layer plumbing for FounderRadar edge workers.
 
+import { requestClaude, type ModelOptions } from "./anthropic.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 export const serviceClient = () =>
@@ -31,39 +32,11 @@ export const cors = {
 // Anthropic call wrapper
 // ---------------------------------------------------------------------------
 
-const ANTHROPIC_URL = "https://api.anthropic.com/v1/messages";
-
-export async function callModel(opts: {
-  system: string;
-  user: string;
-  maxTokens?: number;
-  temperature?: number;
-  webSearch?: boolean;
-}): Promise<string> {
-  const res = await fetch(ANTHROPIC_URL, {
-    method: "POST",
-    headers: {
-      "content-type": "application/json",
-      "x-api-key": Deno.env.get("ANTHROPIC_API_KEY")!,
-      "anthropic-version": "2023-06-01",
-    },
-    body: JSON.stringify({
-      model: Deno.env.get("INTEL_MODEL") ?? "claude-sonnet-4-5",
-      max_tokens: opts.maxTokens ?? 2048,
-      temperature: opts.temperature ?? 0.4,
-      system: opts.system,
-      messages: [{ role: "user", content: opts.user }],
-      ...(opts.webSearch
-        ? { tools: [{ type: "web_search_20250305", name: "web_search", max_uses: 5 }] }
-        : {}),
-    }),
+export function callModel(opts: ModelOptions): Promise<string> {
+  return requestClaude(opts, {
+    apiKey: Deno.env.get("ANTHROPIC_API_KEY"),
+    model: Deno.env.get("INTEL_MODEL"),
   });
-  if (!res.ok) throw new Error(`model_call_failed:${res.status}:${await res.text()}`);
-  const data = await res.json();
-  return (data.content ?? [])
-    .filter((b: { type: string }) => b.type === "text")
-    .map((b: { text: string }) => b.text)
-    .join("\n");
 }
 
 /** Best-effort repair for truncated model JSON: close open strings/brackets. */
@@ -142,3 +115,4 @@ export function scrubDeep<T>(value: T): T {
   }
   return value;
 }
+

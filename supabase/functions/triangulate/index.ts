@@ -24,7 +24,9 @@ import {
 async function callJson<T>(opts: Parameters<typeof callModel>[0]): Promise<T> {
   try {
     return parseStrictJson<T>(await callModel(opts));
-  } catch (_e) {
+  } catch (error) {
+    // Authentication, retired models and network failures are not JSON errors.
+    if (!(error instanceof SyntaxError)) throw error;
     return parseStrictJson<T>(await callModel({
       ...opts,
       temperature: 0,
@@ -325,3 +327,4 @@ Deno.serve(async (req) => {
     status: 202, headers: { ...cors, "content-type": "application/json" },
   });
 });
+

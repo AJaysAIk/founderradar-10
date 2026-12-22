@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { requestScan } from "@/lib/scanRequest";
 import { supabase, FUNCTIONS_BASE } from "@/lib/supabase";
 import type { BuildSignal, SignalStatus } from "@/lib/types";
 
@@ -195,16 +196,13 @@ export function useBuildSignal(signalId: string | null): UseBuildSignal {
     setSignal((s) => (s ? { ...s, status: "scanning", status_detail: "queued" } : s));
 
     const { data: { session } } = await supabase.auth.getSession();
-    await fetch(`${FUNCTIONS_BASE}/triangulate`, {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        authorization: `Bearer ${session?.access_token ?? ""}`,
-      },
-      body: JSON.stringify({ build_signal_id: signalId }),
-    }).catch(() => {
-      setSignal((s) => (s ? { ...s, status: "failed", status_detail: "dispatch_failed" } : s));
-    });
+    try {
+      await requestScan(FUNCTIONS_BASE, session?.access_token, signalId);
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : "Scan dispatch failed.";
+      setSignal((s) => (s ? { ...s, status: "failed", status_detail: detail } : s));
+      await supabase.from("build_signals").update({ status: "failed", status_detail: detail, scan_finished_at: new Date().toISOString() }).eq("id", signalId);
+    }
   }, [signalId]);
 
   return {
@@ -215,3 +213,4 @@ export function useBuildSignal(signalId: string | null): UseBuildSignal {
     demoMode,
   };
 }
+
